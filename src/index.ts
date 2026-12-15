@@ -1,8 +1,10 @@
 import prompts from "prompts";
+import { reportCompatibility } from "./compatibility";
 import { readLocalConfig, writeLocalConfig, type LocalConfig } from "./config";
 import { deleteMods } from "./deleteMods";
 import { installNewMod } from "./installNewMod";
 import { firstTimeSetup, settings } from "./settings";
+import { updateFabricServer } from "./updateFabric";
 import {
   changeVersion,
   checkForModUpdates,
@@ -25,24 +27,50 @@ const main = async () => {
   }
 
   // check for updates to installed mods
-  const modVersions = await getAllModVersions(localConfig);
-  const modUpdates = checkForModUpdates(modVersions);
-
-  console.log(
-    `${modUpdates.length} of ${modVersions.length} mods have updates`,
-  );
-  console.log("");
+  let modVersions = await refreshModVersions(localConfig);
 
   // Load the main menu
-  while (await mainMenu(localConfig, modVersions)) {}
+  while (true) {
+    const result = await mainMenu(localConfig, modVersions);
+    if (!result.continue) break;
+    if (result.updated) {
+      try {
+        await writeLocalConfig(localConfig);
+      } catch (error) {
+        console.error(
+          "Could not save configuration. Changes to files may already have succeeded; update mod-config.json manually:",
+          error instanceof Error ? error.message : error,
+        );
+      }
+      modVersions = await refreshModVersions(localConfig);
+    }
+  }
 };
 
 main();
 
+async function refreshModVersions(
+  config: LocalConfig,
+): Promise<ModUpdateInfo[] | null> {
+  try {
+    const versions = await getAllModVersions(config);
+    console.log(
+      `${checkForModUpdates(versions).length} of ${versions.length} mods have updates\n`,
+    );
+    return versions;
+  } catch (error) {
+    console.error(
+      "Could not load mod versions:",
+      error instanceof Error ? error.message : error,
+    );
+    return null;
+  }
+}
+
 async function mainMenu(
   localConfig: LocalConfig,
-  modVersions: ModUpdateInfo[],
-): Promise<boolean> {
+  modVersions: ModUpdateInfo[] | null,
+): Promise<{ continue: boolean; updated: boolean }> {
   const next = await prompts({
     type: "select",
     name: "menuOption",
@@ -52,6 +80,8 @@ async function mainMenu(
       { title: "Install Mod", value: "installMod" },
       { title: "Change Mod Version", value: "changeVersion" },
       { title: "Delete Mods", value: "deleteMods" },
+      { title: "Update Fabric Server", value: "updateFabric" },
+      { title: "Check Mod Compatibility", value: "checkCompatibility" },
       { title: "Settings", value: "settings" },
       { title: "Exit", value: "exit" },
     ],
@@ -62,6 +92,13 @@ async function mainMenu(
   switch (next.menuOption) {
     case "updateMods":
       // handle update mods
+      if (!modVersions) {
+        console.error(
+          "Mod versions are unavailable; reload them before updating mods.",
+        );
+        modVersions = await refreshModVersions(localConfig);
+        if (!modVersions) break;
+      }
       updated = await updateMods(localConfig, modVersions);
       break;
 
@@ -72,12 +109,27 @@ async function mainMenu(
 
     case "changeVersion":
       // handle change mod version
+      if (!modVersions) {
+        console.error(
+          "Mod versions are unavailable; reload them before changing versions.",
+        );
+        modVersions = await refreshModVersions(localConfig);
+        if (!modVersions) break;
+      }
       updated = await changeVersion(localConfig, modVersions);
       break;
 
     case "deleteMods":
       // handle delete mods
       updated = await deleteMods(localConfig);
+      break;
+
+    case "updateFabric":
+      updated = await updateFabricServer(localConfig);
+      break;
+
+    case "checkCompatibility":
+      await reportCompatibility(localConfig);
       break;
 
     case "settings":
@@ -88,12 +140,8 @@ async function mainMenu(
     case "exit":
       // handle exit
       console.log("Exiting...");
-      return false;
+      return { continue: false, updated: false };
   }
 
-  if (updated) {
-    await writeLocalConfig(localConfig);
-  }
-
-  return true;
+  return { continue: true, updated };
 }

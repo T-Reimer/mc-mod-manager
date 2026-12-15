@@ -56,7 +56,10 @@ export function checkForModUpdates(
   const updates: ModUpdateInfo[] = [];
 
   for (const modInfo of modVersions) {
-    if (modInfo.currentVersion !== modInfo.latest?.version_number) {
+    if (
+      modInfo.latest &&
+      modInfo.currentVersion !== modInfo.latest.version_number
+    ) {
       updates.push(modInfo);
     }
   }
@@ -76,9 +79,9 @@ export async function updateMods(
 ): Promise<boolean> {
   const selectedMods = await selectMods(
     modUpdates.map((mod) => ({
-      title: `${mod.mod} v${mod.currentVersion} (latest: ${mod.latest?.version_number})`,
+      title: `${mod.mod} v${mod.currentVersion} (latest: ${mod.latest?.version_number ?? "none available"})`,
       value: mod.mod,
-      selected: mod.currentVersion !== mod.latest?.version_number,
+      selected: !!mod.latest && mod.currentVersion !== mod.latest.version_number,
     })),
   );
 
@@ -116,7 +119,7 @@ export async function changeVersion(
 ): Promise<boolean> {
   const mods = await selectMods(
     modVersions.map((mod) => ({
-      title: `${mod.mod} v${mod.currentVersion} (latest: ${mod.latest?.version_number})`,
+      title: `${mod.mod} v${mod.currentVersion} (latest: ${mod.latest?.version_number ?? "none available"})`,
       value: mod.mod,
     })),
   );
