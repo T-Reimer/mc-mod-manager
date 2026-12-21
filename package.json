@@ -3,6 +3,7 @@
     "typecheck": "tsc --noEmit",
     "bundle": "esbuild src/index.ts --bundle --platform=node --format=cjs --target=node24 --outfile=dist/app.cjs",
     "build": "pnpm typecheck && pnpm bundle && node --build-sea sea-config.json",
+    "postbuild": "chmod +x dist/mod_manager",
     "dev": "node --watch-path=./src --watch-preserve-output --import tsx src/index.ts",
     "debug": "tsx --inspect-brk src/index.ts",
     "debug:bundle": "esbuild src/index.ts --bundle --platform=node --format=cjs --target=node24 --sourcemap --outfile=dist/app.cjs && node --enable-source-maps --inspect-brk dist/app.cjs"
