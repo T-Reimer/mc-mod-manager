@@ -26,6 +26,15 @@ export interface LocalConfig {
       file: string;
     }
   >;
+
+  server?: ServerConfig;
+}
+
+export interface ServerConfig {
+  java: string;
+  jvmArgs: string[];
+  jar: string;
+  serverArgs: string[];
 }
 
 const defaultConfig: LocalConfig = {
@@ -41,13 +50,29 @@ const defaultConfig: LocalConfig = {
  * @returns
  */
 export async function readLocalConfig(): Promise<LocalConfig> {
+  let contents: string;
   try {
-    const contents = await readFile(configPath, "utf-8");
-    const config = JSON.parse(contents);
-    return config;
-  } catch {
-    return defaultConfig;
+    contents = await readFile(configPath, "utf-8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return { ...defaultConfig, installed: {} };
+    }
+    throw error;
   }
+
+  const parsed: unknown = JSON.parse(contents);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("mod-config.json must contain a JSON object.");
+  }
+  const config = parsed as Partial<LocalConfig>;
+  return {
+    ...defaultConfig,
+    ...config,
+    installed:
+      config.installed && typeof config.installed === "object"
+        ? config.installed
+        : {},
+  };
 }
 
 /**

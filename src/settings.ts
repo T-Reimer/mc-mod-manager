@@ -1,5 +1,6 @@
 import prompts from "prompts";
 import type { LocalConfig } from "./config";
+import { chooseServerJar } from "./server/config";
 
 async function updateModDirectory(config: LocalConfig): Promise<boolean> {
   // get the mod directory from the user
@@ -73,6 +74,10 @@ export async function firstTimeSetup(config: LocalConfig): Promise<boolean> {
 
   if (!config.mcLoader) {
     updated.push(await updateMcLoader(config));
+  }
+
+  if (!config.server?.jar) {
+    updated.push(await chooseServerJar(config));
   }
 
   return updated.some((u) => u);
